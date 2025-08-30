@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ brand.title }} — Sören+{% endblock %}
+
+{% block top %}
+<section class="hero">
+  <div class="wrap">
+    <div class="heroCard" style="pointer-events:none;">
+      <div class="bg" style="background-image:url('{{ brand.banner or brand.logo }}'); filter:saturate(1.1) contrast(1.05) brightness(.9)"></div>
+      <!-- no overlay text, purely decorative banner -->
+    </div>
+    <div class="heroText">
+      <h2>{{ brand.title }}</h2>
+      <div class="muted">{{ brand.banner_alt or brand.title }}</div>
+      <div class="chips"><span class="chip">Collection</span></div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block content %}
+  <section class="section">
+    <div class="wrap">
+      <div class="rowHead"><h3>{{ brand.title }} — All Videos</h3></div>
+      <div class="rail">
+        <button class="arrow left" data-target="#row-brand">‹</button>
+        <div class="scroller" id="row-brand"></div>
+        <button class="arrow right" data-target="#row-brand">›</button>
+      </div>
+    </div>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // brand_id from server context
+  const BRAND_ID = "{{ brand.id }}";
+
+  // Same card helpers you already use:
+  const $ = s=>document.querySelector(s);
+  const $$= s=>Array.from(document.querySelectorAll(s));
+  function getProgress(id){ const v=localStorage.getItem('sp_progress_'+id); return v?JSON.parse(v):{position:0,duration:0}; }
+  function setProgress(id,pos,dur){ localStorage.setItem('sp_progress_'+id, JSON.stringify({position:pos,duration:dur})); }
+  function makeCard(item){
+    const card=document.createElement('div'); card.className='card'; card.setAttribute('role','button'); card.title=item.title;
+    const poster=document.createElement('div'); poster.className='poster'; poster.style.backgroundImage=`url('${item.poster}')`;
+    const title=document.createElement('div'); title.className='title'; title.textContent=item.title;
+    const progress=document.createElement('div'); progress.className='progress'; const bar=document.createElement('i'); progress.append(bar);
+    const p=getProgress(item.id); const pct=p.duration>0?Math.min(99, Math.round(100*p.position/Math.max(p.duration,item.duration||1))):0; bar.style.width=pct+'%';
+    card.append(poster,title,progress); card.addEventListener('click',()=>openPlayer(item)); return card;
+  }
+  function fillRow(sel, items){ const holder=document.querySelector(sel); holder.innerHTML=''; items.forEach(it=>holder.appendChild(makeCard(it))); }
+
+  // arrows
+  $$('.arrow').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const target=document.querySelector(btn.dataset.target);
+      target.scrollBy({ left: btn.classList.contains('left') ? -600 : 600, behavior:'smooth' });
+    });
+  });
+
+  // load only this brand's videos
+  fetch('/api/content?brand=' + encodeURIComponent(BRAND_ID))
+    .then(r=>r.json())
+    .then(rows => {
+      console.log("Loaded", rows.length, "items for", BRAND_ID, rows); 
+      fillRow('#row-brand', rows); 
+    });
+
+  // modal player (copy from your main script)
+  const modal = $('#playerModal'), video=$('#video'), modalTitle=$('#modalTitle'), modalTags=$('#modalTags'), modalTime=$('#modalTime');
+  function fmtTime(s){ const m=Math.floor(s/60), ss=Math.floor(s%60); return `${m}:${ss.toString().padStart(2,'0')}`; }
+  function openPlayer(item){
+    if(!item||!item.src) return;
+    modal.classList.add('active');
+    modalTitle.textContent=item.title||'';
+    modalTags.innerHTML=''; (item.tags||[]).forEach(t=>{ const el=document.createElement('span'); el.className='tag'; el.textContent=t; modalTags.append(el); });
+    const prog=getProgress(item.id);
+    modalTime.textContent= prog.position>0 ? `Resume at ${fmtTime(prog.position)} / ${fmtTime(item.duration||0)}` : `${fmtTime(item.duration||0)}`;
+    video.src=item.src; video.currentTime=prog.position||0; video.play();
+    if(window._progTimer) clearInterval(window._progTimer);
+    window._progTimer=setInterval(()=>{ try{ setProgress(item.id, video.currentTime|0, item.duration||video.duration||0);}catch(e){} }, 2000);
+    modal._onclose=()=>{ /* could update the row if desired */ };
+  }
+  document.getElementById('closeModal').addEventListener('click', ()=> closeModal());
+  modal.addEventListener('click', (e)=>{ if(e.target===modal) closeModal(); });
+  function closeModal(){ video.pause(); video.removeAttribute('src'); video.load(); modal.classList.remove('active'); if(modal._onclose) modal._onclose(); clearInterval(window._progTimer); }
+</script>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Sören+ — Home{% endblock %}
+
+{% block top %}
+<section class="hero">
+  <div class="wrap">
+    <div class="heroCard">
+      <div class="bg" id="heroBg" style="background-image:url('/backdrops/sample_hero.jpg')"></div>
+    </div>
+    <div class="heroText">
+      <h2 id="heroTitle">Latest Highlight</h2>
+      <div class="muted" id="heroDesc">…</div>
+      <div class="chips" id="heroChips"></div>
+      <div style="margin-top:12px">
+        <button class="btn" id="playHero">▶ Play</button>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block content %}
+  <!-- Brands row (same as you added) -->
+  <section class="section">
+    <div class="wrap">
+      <div class="rowHead"><h3>Browse by Collection</h3></div>
+      <div class="rail">
+        <button class="arrow left" data-target="#row-brands">‹</button>
+        <div class="scroller brands" id="row-brands"></div>
+        <button class="arrow right" data-target="#row-brands">›</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Your three rails exactly as before -->
+  <section class="section">…Continue Watching…</section>
+  <section class="section">…New This Year…</section>
+  <section class="section">…City Trips…</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // fetch brands
+  fetch('/api/brands').then(r=>r.json()).then(rows=>{
+    const holder = document.querySelector('#row-brands'); if(!holder) return;
+    holder.innerHTML='';
+    rows.forEach(b=>{
+      const card=document.createElement('div'); card.className='brand-card'; card.tabIndex=0; card.title=b.title; card.setAttribute('role','link'); card.setAttribute('aria-label', b.title);
+      const img=new Image(); img.src=b.logo; img.alt=b.title; card.appendChild(img);
+      const go=()=>location.href=`/collections/${b.id}`;
+      card.addEventListener('click',go);
+      card.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); }});
+      holder.appendChild(card);
+    });
+  });
+
+  // fetch videos (same as you had, unchanged except no inline content array)
+  // ... paste your existing fetch('/api/content') logic here ...
+</script>
+{% endblock %}

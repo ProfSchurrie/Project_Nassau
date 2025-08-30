@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sören+</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Password Gate (simple front-door; for real security use server auth) -->
+  <div id="gate">
+    <div class="panel">
+      <h1>Welcome to <span style="color:var(--accent)">Sören+</span></h1>
+      <p>Enter your password to continue.</p>
+      <div class="field">
+        <input id="pass" type="password" placeholder="Password" />
+        <button class="btn" id="enterBtn">Enter</button>
+      </div>
+      <div class="hint">Tip: You can change the password in the script tag at the end of this file.</div>
+    </div>
+  </div>
+
+  <header>
+    <nav class="nav">
+      <div class="logo">Sören<span class="plus">+</span></div>
+      <div class="search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 21L16.65 16.65M19 11C19 15.4183 15.4183 19 11 19C6.58172 19 3 15.4183 3 11C3 6.58172 6.58172 3 11 3C15.4183 3 19 6.58172 19 11Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <input id="search" placeholder="Search trips, places, years…" />
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div class="heroCard">
+          <div class="bg" id="heroBg" style="background-image:url('backdrops/sample_hero.jpg')"></div>
+        </div>
+        <div class="heroText">
+          <h2 id="heroTitle">Latest Highlight</h2>
+          <div class="muted" id="heroDesc">Your most recent trip featured here. Swap this via <code>content[0]</code> or pick randomly.</div>
+          <div class="chips" id="heroChips"></div>
+          <div style="margin-top:12px">
+            <button class="btn" id="playHero">▶ Play</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="rowHead"><h3>Browse by Collection</h3></div>
+        <div class="rail">
+          <button class="arrow left" data-target="#row-brands">‹</button>
+          <div class="scroller brands" id="row-brands"></div>
+          <button class="arrow right" data-target="#row-brands">›</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="rowHead"><h3>Continue Watching</h3></div>
+        <div class="rail">
+          <button class="arrow left" data-target="#row-continue">‹</button>
+          <div class="scroller" id="row-continue"></div>
+          <button class="arrow right" data-target="#row-continue">›</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="rowHead"><h3>New This Year</h3></div>
+        <div class="rail">
+          <button class="arrow left" data-target="#row-new">‹</button>
+          <div class="scroller" id="row-new"></div>
+          <button class="arrow right" data-target="#row-new">›</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="rowHead"><h3>City Trips</h3></div>
+        <div class="rail">
+          <button class="arrow left" data-target="#row-cities">‹</button>
+          <div class="scroller" id="row-cities"></div>
+          <button class="arrow right" data-target="#row-cities">›</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Player Modal -->
+  <div class="modal" id="playerModal" role="dialog" aria-modal="true" aria-label="Video player">
+    <div class="sheet">
+      <header>
+        <h4 id="modalTitle">Title</h4>
+        <button class="close" id="closeModal">Close ✕</button>
+      </header>
+      <video id="video" controls preload="metadata"></video>
+      <div class="meta">
+        <div class="tags" id="modalTags"></div>
+        <div style="margin-left:auto" id="modalTime"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+    // ===== Password gate (runs before any fetch) =====
+  const PASSWORD = '201264';
+
+  const gate      = document.getElementById('gate');
+  const passInput = document.getElementById('pass');
+  const enterBtn  = document.getElementById('enterBtn');
+
+  function tryOpen() {
+    const ok = passInput.value === PASSWORD;
+    if (ok) {
+      sessionStorage.setItem('sorenplus_ok', '1');
+      gate.style.display = 'none';
+    } else {
+      passInput.style.borderColor = '#e05e5e';
+      passInput.focus();
+    }
+  }
+
+  if (sessionStorage.getItem('sorenplus_ok') === '1') {
+    gate.style.display = 'none';
+  }
+
+  enterBtn.addEventListener('click', tryOpen);
+  passInput.addEventListener('keydown', e => { if (e.key === 'Enter') tryOpen(); });
+
+  let content = [];
+
+  // Fetch brands from DB and render cards
+  fetch('/api/brands')
+    .then(r => r.json())
+    .then(BRANDS => {
+      const holder = document.querySelector('#row-brands');
+      if (!holder) return;
+      holder.innerHTML = '';
+      BRANDS.forEach(b => {
+        const card = document.createElement('div');
+        card.className = 'brand-card';
+        card.setAttribute('role', 'link');
+        card.setAttribute('tabindex', '0');
+        card.setAttribute('aria-label', b.title);
+        card.title = b.title;
+
+        const img = document.createElement('img');
+        img.src = b.logo;
+        img.alt = b.title;
+
+        const go = () => window.location.href = b.href;
+        card.addEventListener('click', go);
+        card.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); }
+        });
+
+        card.appendChild(img);
+        holder.appendChild(card);
+      });
+    });
+
+
+  // Fetch from the API, then render using your existing logic
+  fetch('/api/content')
+    .then(r => r.json())
+    .then(data => {
+      content = data;
+
+      // ===== existing rendering code from your file =====
+      const $ = s=>document.querySelector(s);
+      const $$ = s=>Array.from(document.querySelectorAll(s));
+
+      const hero = content[content.length-1] || {};
+      if (hero.backdrop) $('#heroBg').style.backgroundImage = `url('${hero.backdrop}')`;
+      $('#heroTitle').textContent = hero.title || 'Latest Highlight';
+      $('#heroDesc').textContent  = hero.year ? `${hero.year} • ${(hero.tags||[]).join(' • ')}` : '…';
+      (hero.tags||[]).forEach(t=>{
+        const el = document.createElement('span'); el.className='chip'; el.textContent=t; $('#heroChips').append(el);
+      });
+      $('#playHero').addEventListener('click', ()=> openPlayer(hero));
+
+      function getProgress(id){
+        const v = localStorage.getItem('sp_progress_'+id);
+        return v ? JSON.parse(v) : { position:0, duration:0 };
+      }
+      function setProgress(id, position, duration){
+        localStorage.setItem('sp_progress_'+id, JSON.stringify({position, duration}));
+      }
+      function makeCard(item){
+        const card = document.createElement('div'); card.className='card'; card.setAttribute('role','button'); card.title = item.title;
+        const poster = document.createElement('div'); poster.className='poster'; poster.style.backgroundImage = `url('${item.poster}')`;
+        const title  = document.createElement('div'); title.className='title'; title.textContent = item.title;
+        const progress = document.createElement('div'); progress.className='progress'; const bar = document.createElement('i'); progress.append(bar);
+        const p = getProgress(item.id);
+        const pct = p.duration>0 ? Math.min(99, Math.round(100*p.position/Math.max(p.duration,item.duration||1))) : 0;
+        bar.style.width = pct + '%';
+        card.append(poster,title,progress);
+        card.addEventListener('click', ()=> openPlayer(item));
+        return card;
+      }
+      function fillRow(sel, items){
+        const holder = document.querySelector(sel); holder.innerHTML='';
+        items.forEach(it => holder.appendChild(makeCard(it)));
+      }
+
+      const continued = content.filter(c=> (getProgress(c.id).position||0) > 0);
+      fillRow('#row-continue', continued.length ? continued : content.slice(0,4));
+
+      const nowYear = new Date().getFullYear();
+      const newOnes = content.filter(c=> (new Date(c.added||'').getFullYear() === nowYear));
+      fillRow('#row-new', newOnes.length ? newOnes : content.slice(-4).reverse());
+
+      fillRow('#row-cities', content.filter(c=>(c.tags||[]).includes('City')));
+
+      $$('.arrow').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const target = document.querySelector(btn.dataset.target);
+          target.scrollBy({ left: btn.classList.contains('left') ? -600 : 600, behavior:'smooth' });
+        });
+      });
+
+      const search = $('#search');
+      search.addEventListener('input', ()=>{
+        const q = search.value.toLowerCase();
+        const filtered = content.filter(c =>
+          (c.title||'').toLowerCase().includes(q) ||
+          (''+(c.year||'')).includes(q) ||
+          (c.tags||[]).join(' ').toLowerCase().includes(q)
+        );
+        fillRow('#row-new', filtered);
+      });
+
+      // Player modal bits exactly as you had them…
+      const modal = $('#playerModal');
+      const video = $('#video');
+      const modalTitle = $('#modalTitle');
+      const modalTags = $('#modalTags');
+      const modalTime = $('#modalTime');
+
+      function fmtTime(s){ const m = Math.floor(s/60), ss = Math.floor(s%60); return `${m}:${ss.toString().padStart(2,'0')}`; }
+
+      function openPlayer(item){
+        if (!item || !item.src) return;
+        modal.classList.add('active');
+        modalTitle.textContent = item.title || '';
+        modalTags.innerHTML = '';
+        (item.tags||[]).forEach(t=>{ const el=document.createElement('span'); el.className='tag'; el.textContent=t; modalTags.append(el); });
+        const prog = getProgress(item.id);
+        modalTime.textContent = prog.position>0 ? `Resume at ${fmtTime(prog.position)} / ${fmtTime(item.duration||0)}` : `${fmtTime(item.duration||0)}`;
+        video.src = item.src;
+        video.currentTime = prog.position || 0;
+        video.play();
+
+        if(window._progTimer) clearInterval(window._progTimer);
+        window._progTimer = setInterval(()=>{
+          try{ setProgress(item.id, video.currentTime|0, item.duration||video.duration||0); }catch(e){}
+        }, 2000);
+
+        modal._onclose = () => {
+          const list = content.filter(c=> (getProgress(c.id).position||0) > 0);
+          fillRow('#row-continue', list.length ? list : content.slice(0,4));
+        };
+      }
+
+      document.getElementById('closeModal').addEventListener('click', ()=> closeModal());
+      modal.addEventListener('click', (e)=>{ if(e.target===modal) closeModal(); });
+      function closeModal(){
+        video.pause(); video.removeAttribute('src'); video.load();
+        modal.classList.remove('active');
+        if(modal._onclose) modal._onclose();
+        clearInterval(window._progTimer);
+      }
+    });
+</script>

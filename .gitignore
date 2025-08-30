@@ -1,0 +1,9 @@
+.vscode/
+.idea/
+.venv/
+videos/*
+banner/*
+backdrops/*
+!videos/.gitkeep
+!banner/.gitkeep
+!backdrops/.gitkeep
